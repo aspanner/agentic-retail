@@ -5,13 +5,13 @@ A multi-agent retail system where autonomous LLM-powered agents shop on behalf o
 ## Quick Start
 
 ```bash
-cd /home/redhat/git/retail
+cd /home/redhat/git/agentic-retail
 
 # Install dependencies
 /usr/bin/python3.13 -m pip install --user -r requirements.txt
 
 # Start the Streamlit app
-/usr/bin/python3.13 -m streamlit run app.py --server.port 8501 --server.headless true
+/usr/bin/python3.13 -m streamlit run app.py --server.headless true
 
 # Start the MLflow UI (separate terminal)
 /usr/bin/python3.13 start_mlflow.py
@@ -20,61 +20,105 @@ cd /home/redhat/git/retail
 - **App:** http://localhost:8501
 - **MLflow:** http://localhost:5001
 
+### Environment Setup
+
+Create `config/.env` with the following keys:
+
+```env
+LLM_BASE_URL=https://litellm-prod.apps.maas.redhatworkshops.io/v1
+QWEN3_API_KEY=sk-...
+QWEN3_MODEL=qwen3-14b
+DEEPSEEK_API_KEY=sk-...
+DEEPSEEK_MODEL=deepseek-r1-distill-qwen-14b
+LLAMA_SCOUT_API_KEY=sk-...
+LLAMA_SCOUT_MODEL=llama-scout-17b
+EMBEDDING_API_KEY=sk-...
+EMBEDDING_MODEL=nomic-embed-text-v1-5
+```
+
+The app validates all required keys at startup and displays a clear error if any are missing.
+
+### Running Tests
+
+```bash
+/usr/bin/python3.13 -m pytest tests/ -v
+```
+
+54 tests covering shop agent, metrics, negotiation engine, and settings validation.
+
 ---
 
 ## Architecture
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│                     Streamlit Web UI                          │
+│                     Streamlit Web UI                         │
 │  ┌──────────┬──────────┬──────────┬──────────┬─────────────┐ │
 │  │ Shopping │ Visual   │ Numbers  │ Autono-  │ Evaluation  │ │
 │  │ Agent    │ Shopping │ Shopping │ mous Neg │ Harness     │ │
 │  └────┬─────┴────┬─────┴────┬─────┴────┬─────┴──────┬──────┘ │
-│       │          │          │          │             │        │
-│  ┌────▼──────────▼──────────▼────┐ ┌───▼─────────────▼─────┐ │
-│  │     Personal Agent (Buyer)    │ │    Negotiation Engine  │ │
-│  │  Qwen3-14B / DeepSeek-R1     │ │   Buyer LLM ↔ Shop LLM│ │
-│  │  Tool-calling loop            │ │   Multi-turn rounds    │ │
-│  └────┬──────────────────────────┘ └───┬────────────────────┘ │
-│       │  tool calls                    │  alternating turns   │
-│  ┌────▼────────────────────────────────▼────────────────────┐ │
-│  │              Shop Agents (3 stores)                      │ │
-│  │  FreshMart · GreenGrocer · StyleHub                      │ │
-│  │  Catalog search, quotes, promos, stock, negotiation      │ │
-│  │  Rules + LLM hybrid (DeepSeek for negotiation)           │ │
-│  └──────────────────────────────────────────────────────────┘ │
+│       │          │          │          │            │        │
+│  ┌────▼──────────▼──────────▼────┐ ┌───▼─────────────▼─────  │
+│  │     Personal Agent (Buyer)    │ │    Negotiation Engine │ │
+│  │  Qwen3 / DeepSeek / Llama    │ │   Buyer LLM ↔ Shop LLM│ │
+│  │  Tool-calling loop            │ │   Multi-turn rounds   │ │
+│  └────┬──────────────────────────┘ └───┬───────────────────┘ │
+│       │  tool calls                    │  alternating turns  │
+│  ┌────▼────────────────────────────────▼────────────────────┐│
+│  │              Shop Agents (3 stores)                      ││
+│  │  FreshMart · GreenGrocer · StyleHub                      ││
+│  │  Semantic search (nomic embeddings) · quotes · promos    ││
+│  │  Rules + LLM hybrid negotiation (DeepSeek)               ││
+│  └────┬─────────────────────────────────────────────────────┘│
 │       │                                                      │
-│  ┌────▼──────────────────────────────────────────────────────┐│
-│  │  JSON Data Layer                    MLflow (SQLite)       ││
-│  │  stores/*.json  profiles/*.json     mlflow.db             ││
-│  └───────────────────────────────────────────────────────────┘│
+│  ┌────▼─────────────────────────────────────────────────────┐│
+│  │  Embedding Layer             JSON Data    MLflow (SQLite)││
+│  │  nomic-embed-text-v1.5       stores/      mlflow.db      ││
+│  │  768-dim, cosine sim         profiles/                   ││
+│  └──────────────────────────────────────────────────────────┘│
 └──────────────────────────────────────────────────────────────┘
 ```
 
 Agents communicate via **direct Python function calls** within a single process. The personal agent's LLM decides which tools to call; the tool dispatcher calls shop agent methods directly. The autonomous negotiation engine alternates LLM calls between buyer and shop, passing each agent's output as the other's input. All LLM inference runs on a **shared Model-as-a-Service infrastructure** — the demo has no local GPU requirements; it sends API calls to centrally hosted models over the network.
+
+**Semantic search:** Product catalogs are embedded at startup using `nomic-embed-text-v1.5` (768 dimensions) via the LiteLLM endpoint. Embeddings are computed once per store, cached across Streamlit reruns, and reused for every search. At query time, only the search string is embedded (one API call, ~50-100ms), then ranked by cosine similarity against the precomputed catalog vectors. Falls back to keyword search if embeddings are unavailable.
 
 ---
 
 ## Project Structure
 
 ```
-retail/
-├── app.py                          ← Streamlit UI (5 tabs, ~1350 lines)
+agentic-retail/
+├── app.py                          ← Streamlit entry point & sidebar
 ├── start_mlflow.py                 ← MLflow server launcher
-├── requirements.txt                ← openai, python-dotenv, streamlit, mlflow
-├── AGENTIC_RETAIL_DEMO.md          ← this file
+├── requirements.txt                ← openai, python-dotenv, streamlit, mlflow, numpy, pytest
+├── README.md                       ← Project README (AIOps research template)
+├── AGENTIC_RETAIL_DEMO.md          ← this file (detailed documentation)
 │
 ├── config/
 │   ├── .env                        ← API keys and LLM endpoint (gitignored)
-│   └── settings.py                 ← loads config, exports model names/keys
+│   └── settings.py                 ← loads config, validates required keys, exports model names
 │
 ├── agents/
 │   ├── personal.py                 ← Personal shopping agent (LLM tool-calling loop)
-│   ├── shop.py                     ← Shop agent (catalog + rules/LLM negotiation)
+│   ├── shop.py                     ← Shop agent (semantic search, catalog, rules/LLM negotiation)
 │   ├── negotiation.py              ← Multi-turn autonomous negotiation engine
 │   ├── scenarios.py                ← 5 predefined evaluation scenarios
 │   └── metrics.py                  ← LLM call instrumentation, TTFT, cost calc
+│
+├── tabs/
+│   ├── helpers.py                  ← Shared rendering, cart logic, product cards
+│   ├── tab_shop.py                 ← Tab 1: conversational shopping agent
+│   ├── tab_visual.py               ← Tab 2: visual product browsing
+│   ├── tab_numbers.py              ← Tab 3: data-table shopping
+│   ├── tab_negotiate.py            ← Tab 4: autonomous negotiation viewer
+│   └── tab_eval.py                 ← Tab 5: evaluation harness with MLflow
+│
+├── tests/
+│   ├── test_shop.py                ← ShopAgent: search, quotes, negotiation, orders, embeddings
+│   ├── test_metrics.py             ← Cost computation, result analysis
+│   ├── test_negotiation.py         ← Negotiation engine, JSON parsing, multi-turn scenarios
+│   └── test_settings.py            ← Config validation
 │
 ├── data/
 │   ├── stores/
@@ -101,20 +145,36 @@ The MaaS endpoint is a **LiteLLM proxy** running on OpenShift that routes reques
 |---|---|---|
 | `qwen3-14b` | Buyer agent (tool calling, reasoning) | `QWEN3_API_KEY` |
 | `deepseek-r1-distill-qwen-14b` | Shop negotiation, alternative buyer | `DEEPSEEK_API_KEY` |
+| `llama-scout-17b` | Buyer/shop agent (multimodal capable) | `LLAMA_SCOUT_API_KEY` |
+| `nomic-embed-text-v1-5` | Semantic search embeddings (768-dim) | `EMBEDDING_API_KEY` |
 
 Endpoint: `https://litellm-prod.apps.maas.redhatworkshops.io/v1`
 
-Configuration is in `config/.env`:
-
-```
-LLM_BASE_URL=https://litellm-prod.apps.maas.redhatworkshops.io/v1
-QWEN3_API_KEY=sk-...
-QWEN3_MODEL=qwen3-14b
-DEEPSEEK_API_KEY=sk-...
-DEEPSEEK_MODEL=deepseek-r1-distill-qwen-14b
-```
-
 Any OpenAI-compatible endpoint can be used — swap the URL and keys to point at a local vLLM instance, RHEL AI, OpenShift AI, or any other provider.
+
+---
+
+## Semantic Search
+
+Product search uses **pre-computed embeddings** instead of keyword matching. This enables natural-language queries that work even when search terms don't appear verbatim in the catalog.
+
+**How it works:**
+1. At startup, each store's catalog items are embedded via `nomic-embed-text-v1.5` through the LiteLLM endpoint (one batch API call per store)
+2. Embeddings are L2-normalized and cached in memory as NumPy arrays
+3. Streamlit's `@st.cache_resource` ensures embeddings are computed only once across reruns
+4. At search time, the query string is embedded (single API call), then ranked by cosine similarity against the catalog vectors
+5. Results above a configurable threshold (default 0.25) are returned, sorted by relevance
+
+**What this enables:**
+
+| Query | Keyword (old) | Semantic (new) |
+|---|---|---|
+| `"smoothie ingredients"` | No matches | Frozen berries, bananas, protein powder |
+| `"something warm for winter"` | No matches | Outerwear, sweaters at StyleHub |
+| `"GF pasta"` | No matches | Gluten-Free Penne Pasta |
+| `"healthy snack"` | No matches | Yogurt, fruit, nuts |
+
+Falls back to keyword search if the embedding endpoint is unavailable.
 
 ---
 
@@ -158,7 +218,7 @@ Full data tables for analytically-minded shoppers. Same catalog, same cart, pres
 Watch two LLM agents negotiate price in real time. The buyer agent (representing the customer) and the shop agent (representing the retailer) go back and forth across multiple rounds until they reach a deal, one walks away, or the round limit is hit.
 
 **Features:**
-- Independent model selection for buyer and shop agents
+- Independent model selection for buyer and shop agents (qwen3-14b, deepseek-r1, llama-scout-17b)
 - Negotiation strategy selector (competitive / premium / relationship)
 - Configurable max rounds (2–10)
 - Automatic competitor price detection from cross-store data
@@ -215,7 +275,7 @@ Items can be added to the cart from the Visual tab (card buttons) or Numbers tab
 
 ## Shop Agent: Rules + LLM Hybrid
 
-The shop agent handles most operations deterministically (search, quotes, stock, promotions). Negotiation combines hard rules with LLM reasoning:
+The shop agent handles most operations deterministically (semantic search, quotes, stock, promotions). Negotiation combines hard rules with LLM reasoning:
 
 **Rules layer (always enforced):**
 - Floor price = cost × 1.03 (never sell below 3% above cost)
@@ -228,6 +288,8 @@ The shop agent handles most operations deterministically (search, quotes, stock,
 - Crafts a counter-offer within constraints
 - Selects sweeteners from the store's available list
 - Falls back to rules if LLM call fails
+
+**Public API:** The shop agent exposes `get_item()`, `get_cost()`, `.items`, and `.category_margins` for external consumers (evaluation harness, metrics analysis).
 
 Per-category margins vary by store (e.g., FreshMart produce: 40%, StyleHub outerwear: 60%).
 
@@ -288,6 +350,8 @@ Three stores with realistic product catalogs:
 
 Each store JSON contains: items with prices/attributes/stock, per-category margins, negotiation strategy with personality and sweeteners, and promotion schedules.
 
+Promotion dates are set relative to the current date so the demo always has a mix of active and upcoming sales.
+
 **Cross-store items** (for price comparison): Almond Milk, Bananas, Quinoa, Olive Oil, Fuji Apples, Sourdough Bread, Tofu, Lentils, Chickpeas, Frozen Berries, Protein Powder.
 
 ---
@@ -301,6 +365,21 @@ Each store JSON contains: items with prices/attributes/stock, per-category margi
 
 ---
 
+## Testing
+
+54 tests across 4 modules:
+
+| Module | Tests | What's covered |
+|---|---|---|
+| `test_shop.py` | 30 | Init, public accessors, keyword search, semantic search (mocked embeddings), quotes, promotions, stock, rule-based negotiation, strategy switching, orders, item text generation, cross-store consistency |
+| `test_metrics.py` | 8 | Cost computation, result analysis (empty, single-store, cross-store savings, negotiation savings) |
+| `test_negotiation.py` | 7 | JSON parsing (plain, with thinking, with code fences, invalid), thinking extraction, multi-turn negotiation (buyer accepts, buyer walks away, system prompt contents) |
+| `test_settings.py` | 2 | All keys present, missing keys reported |
+
+Run with: `/usr/bin/python3.13 -m pytest tests/ -v`
+
+---
+
 ## Dependencies
 
 ```
@@ -308,6 +387,8 @@ openai>=1.30          # OpenAI-compatible LLM client
 python-dotenv>=1.0    # .env file loading
 streamlit>=1.35       # Web UI
 mlflow>=2.14          # Experiment tracking
+numpy>=1.26           # Embedding vector operations
+pytest>=8.0           # Test framework
 ```
 
 No database, no message bus, no container orchestration. The entire demo runs as a single Python process with JSON files for data and SQLite for MLflow.

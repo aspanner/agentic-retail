@@ -1,0 +1,26 @@
+{
+  "customer_id": "bob",
+  "name": "Bob",
+  "clothing": {
+    "sizes": {"top": "L", "bottom": "32", "shoes": "10"},
+    "style": ["classic", "smart-casual"],
+    "avoid_materials": ["polyester"],
+    "favorite_brands": ["COS", "Nisolo", "Nudie"],
+    "budget_per_item": 250
+  },
+  "groceries": {
+    "dietary": [],
+    "organic_preference": "mild",
+    "local_preference": false,
+    "weekly_budget": 150,
+    "allergies": [],
+    "household_size": 1
+  },
+  "general": {
+    "sustainability_priority": "medium",
+    "delivery_preference": "delivery",
+    "price_sensitivity": 0.4,
+    "willing_to_wait_days": 5,
+    "preferred_stores": ["freshmart", "stylehub", "greengrocer"]
+  }
+}

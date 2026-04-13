@@ -1,0 +1,26 @@
+{
+  "customer_id": "alice",
+  "name": "Alice",
+  "clothing": {
+    "sizes": {"top": "M", "bottom": "28", "shoes": "8"},
+    "style": ["minimalist", "scandinavian"],
+    "avoid_materials": ["polyester", "acrylic"],
+    "favorite_brands": ["Patagonia", "Everlane", "COS"],
+    "budget_per_item": 150
+  },
+  "groceries": {
+    "dietary": ["vegetarian", "gluten-free"],
+    "organic_preference": "strong",
+    "local_preference": true,
+    "weekly_budget": 120,
+    "allergies": ["tree nuts"],
+    "household_size": 2
+  },
+  "general": {
+    "sustainability_priority": "high",
+    "delivery_preference": "pickup",
+    "price_sensitivity": 0.7,
+    "willing_to_wait_days": 7,
+    "preferred_stores": ["freshmart", "stylehub", "greengrocer"]
+  }
+}
