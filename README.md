@@ -112,7 +112,7 @@ pip install -r requirements.txt
 Create `config/.env`:
 
 ```env
-LLM_BASE_URL=https://litellm-prod.apps.maas.redhatworkshops.io/v1
+LLM_BASE_URL=https://<your model-as-a-backend-backend>/v1
 QWEN3_API_KEY=your-key
 DEEPSEEK_API_KEY=your-key
 LLAMA_SCOUT_API_KEY=your-key
