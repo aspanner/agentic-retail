@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+config/.env
+.env
+mlruns/
+mlflow.db
+mlartifacts/

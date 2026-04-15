@@ -27,6 +27,8 @@
 
 ### Architecture
 
+![Agentic Retail Architecture](architecture.png)
+
 The system uses three cooperating agent types:
 
 1. **PersonalAgent (Buyer)** — An LLM agent with tool-calling capabilities that acts on behalf of a customer. It searches stores, compares prices, checks promotions, requests price matches, and places orders — all while respecting dietary restrictions, allergies, material preferences, and budgets.
